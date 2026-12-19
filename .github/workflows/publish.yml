@@ -1,0 +1,26 @@
+# Al subir APKs nuevos a apk/, crea el release que Frontier OS y Frontier Link bajan solos.
+name: Publicar release
+on:
+  push:
+    branches: [main]
+    paths: ["apk/*.apk"]
+  workflow_dispatch:
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crear release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          os=$(ls apk | sed -n 's/^FrontierOS-\([0-9.]*\)\.apk$/\1/p' | sort -V | tail -1)
+          link=$(ls apk | sed -n 's/^FrontierLink-\([0-9.]*\)\.apk$/\1/p' | sort -V | tail -1)
+          tag="os-$os-link-$link"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "Ya existe $tag"; exit 0; fi
+          files=""
+          [ -n "$os" ] && files="$files apk/FrontierOS-$os.apk"
+          [ -n "$link" ] && files="$files apk/FrontierLink-$link.apk"
+          gh release create "$tag" $files --title "Frontier OS $os · Frontier Link $link" --notes "Las apps lo bajan solas."
